@@ -44,6 +44,7 @@ class Settings:
     # Environment variables
     DEYANG_BUS_API_KEY: str = os.getenv("DEYANG_BUS_API_KEY", "")
     DEYANG_BUS_SECRET: str = os.getenv("DEYANG_BUS_SECRET", "")
+    DYANG_BUS_AUTHORIZATION: str = os.getenv("DYANG_BUS_AUTHORIZATION", "")
 
 
 settings = Settings()
