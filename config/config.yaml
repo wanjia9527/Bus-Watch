@@ -1,0 +1,17 @@
+app:
+  host: "0.0.0.0"
+  port: 8000
+  debug: true
+
+scraper:
+  base_url: ""  # 待抓包分析后填写
+  timeout: 10
+  retry_count: 3
+  request_interval: 1
+
+cache:
+  realtime_ttl: 30
+  info_ttl: 86400
+
+database:
+  path: "data/bus.db"
