@@ -29,7 +29,7 @@ class Settings:
     DEBUG: bool = _config.get("app", {}).get("debug", True)
 
     # Scraper settings
-    SCRAPER_BASE_URL: str = os.getenv("DEYANG_BUS_API_KEY", "") or _config.get("scraper", {}).get("base_url", "")
+    SCRAPER_BASE_URL: str = os.getenv("SCRAPER_BASE_URL", "") or _config.get("scraper", {}).get("base_url", "") or "https://deyang.bus.shanfupai.com:18443"
     SCRAPER_TIMEOUT: int = _config.get("scraper", {}).get("timeout", 10)
     SCRAPER_RETRY_COUNT: int = _config.get("scraper", {}).get("retry_count", 3)
     SCRAPER_REQUEST_INTERVAL: int = _config.get("scraper", {}).get("request_interval", 1)
