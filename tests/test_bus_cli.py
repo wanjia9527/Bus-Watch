@@ -107,3 +107,37 @@ def test_smart_line_input_fuzzy():
         line_id, matched = smart_line_input(all_lines)
         assert line_id == "10路"
         assert len(matched) == 3
+
+
+def test_direction_select_up():
+    """测试方向选择 - 上行"""
+    info_up = {
+        "raw_data": {"up_begin_station": "火车站", "up_end_station": "汽车南站", "station": [{"id": "1", "name": "站1", "sort": 0}]},
+        "line_name": "1路"
+    }
+    info_down = {
+        "raw_data": {"down_begin_station": "汽车南站", "down_end_station": "火车站", "station": [{"id": "2", "name": "站A", "sort": 0}]},
+        "line_name": "1路"
+    }
+    with patch("builtins.input", return_value="1"):
+        from scripts.bus_cli import direction_select
+        direction, stations = direction_select(info_up, info_down)
+        assert direction == 0
+        assert stations[0]["name"] == "站1"
+
+
+def test_direction_select_down():
+    """测试方向选择 - 下行"""
+    info_up = {
+        "raw_data": {"up_begin_station": "火车站", "up_end_station": "汽车南站", "station": []},
+        "line_name": "1路"
+    }
+    info_down = {
+        "raw_data": {"down_begin_station": "汽车南站", "down_end_station": "火车站", "station": [{"id": "2", "name": "站A", "sort": 0}]},
+        "line_name": "1路"
+    }
+    with patch("builtins.input", return_value="2"):
+        from scripts.bus_cli import direction_select
+        direction, stations = direction_select(info_up, info_down)
+        assert direction == 1
+        assert stations[0]["name"] == "站A"

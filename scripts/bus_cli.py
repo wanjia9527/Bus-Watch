@@ -72,3 +72,41 @@ def smart_line_input(all_lines: List[Dict]) -> Tuple[str, List[str]]:
         except (ValueError, EOFError):
             pass
         print("  无效输入，请重新选择")
+
+
+def direction_select(
+    info_up: Optional[Dict],
+    info_down: Optional[Dict]
+) -> Tuple[int, List[Dict]]:
+    """方向选择菜单
+
+    Returns:
+        (direction, stations) — direction: 0=上行 1=下行, stations: 该方向站点列表
+    """
+    up_data = info_up["raw_data"] if info_up else {}
+    down_data = info_down["raw_data"] if info_down else {}
+
+    up_begin = up_data.get("up_begin_station", "未知")
+    up_end = up_data.get("up_end_station", "未知")
+    up_stations = up_data.get("station", [])
+    up_count = len(up_stations)
+
+    down_begin = down_data.get("down_begin_station", "未知")
+    down_end = down_data.get("down_end_station", "未知")
+    down_stations = down_data.get("station", [])
+    down_count = len(down_stations)
+
+    print(f"\n  请选择方向:")
+    print(f"  [1] 上行: {up_begin} → {up_end} ({up_count}站)")
+    print(f"  [2] 下行: {down_begin} → {down_end} ({down_count}站)")
+
+    while True:
+        try:
+            choice = int(input("请输入方向编号: ").strip())
+            if choice == 1:
+                return 0, up_stations
+            elif choice == 2:
+                return 1, down_stations
+        except (ValueError, EOFError):
+            pass
+        print("  无效输入，请输入 1 或 2")
