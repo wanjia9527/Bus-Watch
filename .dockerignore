@@ -7,7 +7,6 @@ __pycache__/
 *.pyo
 .env
 data/cache.db
-data/bus_data.db
 .claude/
 docs/
 *.md
