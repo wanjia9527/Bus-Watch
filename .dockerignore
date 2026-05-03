@@ -1,0 +1,14 @@
+venv/
+tests/
+.git/
+.gitignore
+__pycache__/
+*.pyc
+*.pyo
+.env
+data/cache.db
+data/bus_data.db
+.claude/
+docs/
+*.md
+.pytest_cache/
