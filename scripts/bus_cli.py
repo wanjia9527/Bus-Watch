@@ -110,3 +110,56 @@ def direction_select(
         except (ValueError, EOFError):
             pass
         print("  无效输入，请输入 1 或 2")
+
+
+def station_input(stations: List[Dict]) -> float:
+    """站点输入：精确匹配 + 模糊搜索
+
+    Returns:
+        station_sort — 匹配站点的序号（float，如 21.5 表示第21和22站之间）
+    """
+    station_names = [s["name"] for s in stations]
+    name_to_sort = {s["name"]: s["sort"] for s in stations}
+
+    while True:
+        user_input = input("\n📍 请输入您所在的站点名称: ").strip()
+        if not user_input:
+            continue
+
+        # 精确匹配
+        if user_input in name_to_sort:
+            sort_val = name_to_sort[user_input]
+            idx = station_names.index(user_input) + 1
+            print(f"  ✓ 已选择: {user_input} (第{sort_val}站)")
+            return sort_val
+
+        # 模糊匹配
+        matched = fuzzy_match(user_input, station_names)
+        if not matched:
+            print(f"  未找到匹配的站点: {user_input}")
+            print(f"  该方向部分站点: {', '.join(station_names[:8])}")
+            continue
+
+        if len(matched) == 1:
+            sort_val = name_to_sort[matched[0]]
+            print(f"  ✓ 已选择: {matched[0]} (第{sort_val}站)")
+            return sort_val
+
+        # 多个匹配
+        print(f"  模糊匹配到以下站点:")
+        print(f"  [0] 重新输入")
+        for i, name in enumerate(matched, 1):
+            sort_val = name_to_sort[name]
+            print(f"  [{i}] {name} (第{sort_val}站)")
+
+        try:
+            choice = int(input("请选择站点编号: ").strip())
+            if choice == 0:
+                continue
+            if 1 <= choice <= len(matched):
+                sort_val = name_to_sort[matched[choice - 1]]
+                print(f"  ✓ 已选择: {matched[choice - 1]} (第{sort_val}站)")
+                return sort_val
+        except (ValueError, EOFError):
+            pass
+        print("  无效输入，请重新选择")

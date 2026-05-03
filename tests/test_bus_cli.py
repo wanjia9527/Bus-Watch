@@ -141,3 +141,42 @@ def test_direction_select_down():
         direction, stations = direction_select(info_up, info_down)
         assert direction == 1
         assert stations[0]["name"] == "站A"
+
+
+def test_station_input_exact():
+    """测试站点输入 - 精确匹配"""
+    stations = [
+        {"id": "1", "name": "火车站城北公交总站", "sort": 0.0},
+        {"id": "2", "name": "火车站", "sort": 5.0},
+        {"id": "3", "name": "汽车南站", "sort": 10.0}
+    ]
+    with patch("builtins.input", return_value="火车站城北公交总站"):
+        from scripts.bus_cli import station_input
+        result = station_input(stations)
+        assert result == 0.0
+
+
+def test_station_input_fuzzy_select():
+    """测试站点输入 - 模糊匹配后选择"""
+    stations = [
+        {"id": "1", "name": "火车站城北公交总站", "sort": 0.0},
+        {"id": "2", "name": "火车站", "sort": 5.0},
+        {"id": "3", "name": "汽车南站", "sort": 10.0}
+    ]
+    # 输入 "火车" 匹配到2个，选择第2个 (火车站, sort=5.0)
+    with patch("builtins.input", side_effect=["火车", "2"]):
+        from scripts.bus_cli import station_input
+        result = station_input(stations)
+        assert result == 5.0
+
+
+def test_station_input_retry():
+    """测试站点输入 - 无效输入后重试"""
+    stations = [
+        {"id": "1", "name": "火车站", "sort": 0.0},
+    ]
+    # 第一次输入不存在的站点，第二次输入0重新输入，第三次正确输入
+    with patch("builtins.input", side_effect=["不存在的站", "0", "火车站"]):
+        from scripts.bus_cli import station_input
+        result = station_input(stations)
+        assert result == 0.0
