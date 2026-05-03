@@ -129,20 +129,19 @@ def station_input(stations: List[Dict]) -> float:
         # 精确匹配
         if user_input in name_to_sort:
             sort_val = name_to_sort[user_input]
-            idx = station_names.index(user_input) + 1
-            print(f"  ✓ 已选择: {user_input} (第{sort_val}站)")
+            print(f"  ✓ 已选择: {user_input} (第{_format_sort(sort_val)}站)")
             return sort_val
 
         # 模糊匹配
         matched = fuzzy_match(user_input, station_names)
         if not matched:
             print(f"  未找到匹配的站点: {user_input}")
-            print(f"  该方向部分站点: {', '.join(station_names[:8])}")
+            print(f"  该方向部分站点: {', '.join(station_names[:15])}")
             continue
 
         if len(matched) == 1:
             sort_val = name_to_sort[matched[0]]
-            print(f"  ✓ 已选择: {matched[0]} (第{sort_val}站)")
+            print(f"  ✓ 已选择: {matched[0]} (第{_format_sort(sort_val)}站)")
             return sort_val
 
         # 多个匹配
@@ -150,7 +149,7 @@ def station_input(stations: List[Dict]) -> float:
         print(f"  [0] 重新输入")
         for i, name in enumerate(matched, 1):
             sort_val = name_to_sort[name]
-            print(f"  [{i}] {name} (第{sort_val}站)")
+            print(f"  [{i}] {name} (第{_format_sort(sort_val)}站)")
 
         try:
             choice = int(input("请选择站点编号: ").strip())
@@ -158,7 +157,7 @@ def station_input(stations: List[Dict]) -> float:
                 continue
             if 1 <= choice <= len(matched):
                 sort_val = name_to_sort[matched[choice - 1]]
-                print(f"  ✓ 已选择: {matched[choice - 1]} (第{sort_val}站)")
+                print(f"  ✓ 已选择: {matched[choice - 1]} (第{_format_sort(sort_val)}站)")
                 return sort_val
         except (ValueError, EOFError):
             pass
@@ -181,8 +180,15 @@ def format_distance(meters: int) -> str:
     return f"{meters / 1000:.1f}公里"
 
 
+def _format_sort(sort_val: float) -> str:
+    """格式化站点序号：整数去掉小数点"""
+    return str(int(sort_val)) if sort_val == int(sort_val) else str(sort_val)
+
+
 def display_result(bus_data: Dict, station_name: str, direction_label: str):
     """格式化输出到站信息"""
+    from datetime import datetime
+
     select_bus = bus_data.get("select_bus")
     bus_positions = bus_data.get("bus_position", [])
 
@@ -207,7 +213,11 @@ def display_result(bus_data: Dict, station_name: str, direction_label: str):
         print("暂无公交车运行信息")
         next_time = bus_data.get("next_time")
         if next_time:
-            print(f"下一班发车时间: {next_time}")
+            try:
+                time_str = datetime.fromtimestamp(next_time).strftime("%H:%M")
+                print(f"下一班发车时间: {time_str}")
+            except (ValueError, OSError):
+                print(f"下一班发车时间: {next_time}")
     print()
 
 
