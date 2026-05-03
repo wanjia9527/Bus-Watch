@@ -32,7 +32,7 @@ async def get_next_bus(
     try:
         bus_info = scraper.get_realtime_arrival(line_id, station_sort, direction)
         if bus_info:
-            cache.set(cache_key, json.dumps(bus_info.raw_data, ensure_ascii=False), ttl=30)
+            cache.set(cache_key, json.dumps(bus_info.raw_data, ensure_ascii=False), ttl=10)
             return ApiResponse(
                 success=True,
                 data=bus_info.raw_data,
@@ -103,7 +103,7 @@ async def get_line_realtime(
     try:
         realtime_data = scraper.get_line_realtime(line_id, direction, station_sort)
         if realtime_data:
-            cache.set(cache_key, json.dumps(realtime_data, ensure_ascii=False), ttl=30)
+            cache.set(cache_key, json.dumps(realtime_data, ensure_ascii=False), ttl=10)
             return ApiResponse(
                 success=True,
                 data=realtime_data,
