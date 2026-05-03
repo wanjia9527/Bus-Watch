@@ -4,10 +4,12 @@ from fastapi import APIRouter, HTTPException, Query
 from app.models.schemas import ApiResponse
 from app.core.scraper import scraper
 from app.core.cache import CacheManager
+from app.core.database import BusDataDB
 from datetime import datetime
 
 router = APIRouter(prefix="/api/bus", tags=["bus"])
 cache = CacheManager()
+bus_db = BusDataDB()
 
 
 @router.get("/next")
@@ -152,3 +154,83 @@ async def get_line_route(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/query")
+async def query_bus(
+    line_id: str = Query(..., description="线路ID (如 '2路')"),
+    direction: int = Query(0, description="方向 (0=上行, 1=下行)"),
+    station_sort: int = Query(..., description="站点序号"),
+):
+    """查询公交到站信息 - 先验证本地数据，再调用上游API"""
+    # 1. Validate line exists in DB
+    line_info = bus_db.get_line(line_id, direction)
+    if not line_info:
+        raise HTTPException(
+            status_code=400,
+            detail=f"线路 {line_id} 不存在或方向无效"
+        )
+
+    # 2. Validate station exists in DB
+    station_info = bus_db.get_station(line_id, direction, station_sort)
+    if not station_info:
+        direction_name = "上行" if direction == 0 else "下行"
+        raise HTTPException(
+            status_code=400,
+            detail=f"站点 {station_sort} 在 {line_id} {direction_name} 中不存在"
+        )
+
+    # 3. Check cache
+    cache_key = f"bus_query:{line_id}:{direction}:{station_sort}"
+    cached = cache.get(cache_key)
+    if cached:
+        return json.loads(cached)
+
+    # 4. Call upstream API (single request)
+    try:
+        realtime_data = scraper.get_line_realtime(line_id, direction, station_sort)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail="上游服务不可用")
+
+    if realtime_data is None:
+        raise HTTPException(status_code=502, detail="上游服务不可用")
+
+    # 5. Parse response
+    bus_positions = realtime_data.get("bus_position", [])
+    select_bus = realtime_data.get("select_bus")
+    next_time = realtime_data.get("next_time")
+
+    if not bus_positions and not select_bus:
+        raise HTTPException(status_code=404, detail="当前线路无运行车辆")
+
+    # Build nearest_bus from select_bus
+    nearest_bus = None
+    if select_bus and select_bus.get("id"):
+        nearest_bus = {
+            "bus_id": select_bus["id"],
+            "left_station": select_bus.get("left_station", 0),
+            "distance": select_bus.get("distance", 0),
+            "arrive_time": select_bus.get("arrive_time", 0),
+        }
+
+    direction_name = "上行" if direction == 0 else "下行"
+
+    result = {
+        "success": True,
+        "data": {
+            "line_id": line_id,
+            "direction": direction,
+            "direction_text": direction_name,
+            "station_sort": station_sort,
+            "station_name": station_info["station_name"],
+            "nearest_bus": nearest_bus,
+            "bus_count": len(bus_positions),
+            "next_time": next_time,
+        },
+        "timestamp": datetime.now().isoformat(),
+    }
+
+    # 6. Cache for 10 seconds
+    cache.set(cache_key, json.dumps(result, ensure_ascii=False), ttl=10)
+
+    return result
