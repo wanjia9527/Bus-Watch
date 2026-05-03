@@ -1,9 +1,24 @@
 # app/core/scraper.py
+import os
 import requests
 import time
 from typing import Optional, Dict, Any, List
 from app.core.config import settings
 from app.models.schemas import BusInfo, LineInfo, StationInfo
+
+ENV_PATH = os.path.join(os.path.dirname(__file__), "..", "..", ".env")
+
+
+def _read_token_from_env() -> str:
+    """从 .env 文件读取最新 token"""
+    try:
+        with open(ENV_PATH, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("DYANG_BUS_AUTHORIZATION="):
+                    return line.split("=", 1)[1].strip()
+    except FileNotFoundError:
+        pass
+    return ""
 
 
 class DeyangBusScraper:
@@ -23,7 +38,8 @@ class DeyangBusScraper:
         self.authorization = settings.DYANG_BUS_AUTHORIZATION or ""
 
     def _request(self, method: str, url: str, **kwargs) -> Optional[Dict[str, Any]]:
-        """发送请求"""
+        """发送请求，每次请求前从 .env 重新读取 token 以支持热重载"""
+        self.authorization = _read_token_from_env() or self.authorization
         for attempt in range(self.retry_count):
             try:
                 headers = kwargs.pop("headers", {})
@@ -88,6 +104,15 @@ class DeyangBusScraper:
         url = f"{self.base_url}/realtime/api/line/get_line_route"
         params = {"line_id": line_id, "direction": direction}
         result = self._request("GET", url, params=params)
+
+        if result and result.get("code") == 1:
+            return result.get("data")
+        return None
+
+    def get_all_lines(self) -> Optional[List[Dict]]:
+        """获取所有线路列表"""
+        url = f"{self.base_url}/realtime/api/line/get_all_lines"
+        result = self._request("GET", url)
 
         if result and result.get("code") == 1:
             return result.get("data")

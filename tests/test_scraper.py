@@ -111,3 +111,35 @@ def test_get_realtime_arrival(scraper):
         result = scraper.get_realtime_arrival("test_id", 16, 0)
         assert result is not None
         assert result.raw_data is not None
+
+
+def test_get_all_lines(scraper):
+    """测试获取所有线路列表"""
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {
+        "code": 1,
+        "data": [
+            {"id": "1路", "name": "1路", "up_begin_station": "火车站", "up_end_station": "汽车南站"},
+            {"id": "2路", "name": "2路", "up_begin_station": "火车站", "up_end_station": "中医大德阳医院"}
+        ]
+    }
+    mock_response.raise_for_status = Mock()
+
+    with patch.object(scraper.session, 'request', return_value=mock_response):
+        result = scraper.get_all_lines()
+        assert result is not None
+        assert len(result) == 2
+        assert result[0]["id"] == "1路"
+
+
+def test_get_all_lines_failure(scraper):
+    """测试获取线路列表失败"""
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {"code": 0, "msg": "error"}
+    mock_response.raise_for_status = Mock()
+
+    with patch.object(scraper.session, 'request', return_value=mock_response):
+        result = scraper.get_all_lines()
+        assert result is None
