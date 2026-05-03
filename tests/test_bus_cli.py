@@ -180,3 +180,52 @@ def test_station_input_retry():
         from scripts.bus_cli import station_input
         result = station_input(stations)
         assert result == 0.0
+
+
+def test_display_result_with_bus(capsys):
+    """测试结果展示 - 有公交车"""
+    bus_data = {
+        "select_bus": {
+            "id": "506",
+            "left_station": 3,
+            "arrive_time": 332,
+            "distance": 1200
+        },
+        "bus_position": [{"bus_id": "506"}]
+    }
+    from scripts.bus_cli import display_result
+    display_result(bus_data, "火车站", "1路 上行")
+    captured = capsys.readouterr()
+    assert "506" in captured.out
+    assert "3站" in captured.out
+
+
+def test_display_result_no_bus(capsys):
+    """测试结果展示 - 无公交车"""
+    bus_data = {
+        "select_bus": None,
+        "bus_position": []
+    }
+    from scripts.bus_cli import display_result
+    display_result(bus_data, "火车站", "1路 上行")
+    captured = capsys.readouterr()
+    assert "暂无" in captured.out or "无" in captured.out
+
+
+def test_format_time():
+    """测试时间格式化"""
+    from scripts.bus_cli import format_time
+    assert format_time(0) == "0秒"
+    assert format_time(30) == "30秒"
+    assert format_time(60) == "1分0秒"
+    assert format_time(332) == "5分32秒"
+    assert format_time(3600) == "60分0秒"
+
+
+def test_format_distance():
+    """测试距离格式化"""
+    from scripts.bus_cli import format_distance
+    assert format_distance(0) == "0米"
+    assert format_distance(500) == "500米"
+    assert format_distance(1000) == "1.0公里"
+    assert format_distance(1500) == "1.5公里"
