@@ -39,3 +39,71 @@ def test_fuzzy_match_empty_candidates():
     """空候选列表"""
     result = fuzzy_match("1", [])
     assert result == []
+
+
+from unittest.mock import patch, MagicMock
+
+
+def test_load_all_lines():
+    """测试加载所有线路"""
+    mock_lines = [
+        {"id": "1路", "name": "1路", "up_begin_station": "火车站", "up_end_station": "汽车南站"},
+        {"id": "2路", "name": "2路", "up_begin_station": "火车站", "up_end_station": "中医大"}
+    ]
+    with patch("scripts.bus_cli.scraper") as mock_scraper:
+        mock_scraper.get_all_lines.return_value = mock_lines
+        from scripts.bus_cli import load_all_lines
+        result = load_all_lines()
+        assert len(result) == 2
+        assert result[0]["id"] == "1路"
+
+
+def test_load_all_lines_failure():
+    """测试加载线路失败"""
+    with patch("scripts.bus_cli.scraper") as mock_scraper:
+        mock_scraper.get_all_lines.return_value = None
+        from scripts.bus_cli import load_all_lines
+        result = load_all_lines()
+        assert result == []
+
+
+def test_smart_line_input_exact_match():
+    """测试智能线路输入 - 精确匹配"""
+    all_lines = [
+        {"id": "1路", "name": "1路"},
+        {"id": "2路", "name": "2路"},
+        {"id": "10路", "name": "10路"}
+    ]
+    with patch("builtins.input", return_value="1路"):
+        from scripts.bus_cli import smart_line_input
+        line_id, matched = smart_line_input(all_lines)
+        assert line_id == "1路"
+        assert matched == ["1路"]
+
+
+def test_smart_line_input_auto_suffix():
+    """测试智能线路输入 - 自动补全路字"""
+    all_lines = [
+        {"id": "1路", "name": "1路"},
+        {"id": "2路", "name": "2路"}
+    ]
+    with patch("builtins.input", return_value="1"):
+        from scripts.bus_cli import smart_line_input
+        line_id, matched = smart_line_input(all_lines)
+        assert line_id == "1路"
+
+
+def test_smart_line_input_fuzzy():
+    """测试智能线路输入 - 模糊匹配多条线路"""
+    all_lines = [
+        {"id": "1路", "name": "1路"},
+        {"id": "10路", "name": "10路"},
+        {"id": "12路", "name": "12路"},
+        {"id": "2路", "name": "2路"}
+    ]
+    # 输入 "1" 匹配到多条，选择第2个 (10路)
+    with patch("builtins.input", side_effect=["1", "2"]):
+        from scripts.bus_cli import smart_line_input
+        line_id, matched = smart_line_input(all_lines)
+        assert line_id == "10路"
+        assert len(matched) == 3
