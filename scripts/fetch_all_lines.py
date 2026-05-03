@@ -13,6 +13,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.core.scraper import scraper
+from app.core.database import BusDataDB
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 
@@ -183,6 +184,13 @@ def main():
             }
         }, f, ensure_ascii=False, indent=2)
     print(f"已保存完整数据到 {json_file}")
+
+    # 写入 SQLite 数据库
+    db_path = os.path.join(DATA_DIR, "bus_data.db")
+    db = BusDataDB(db_path)
+    db.import_from_csv(lines_csv, stations_csv)
+    db.close()
+    print(f"\n已同步到数据库: {db_path}")
 
     # 汇总
     print("\n" + "=" * 70)
