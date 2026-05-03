@@ -1,8 +1,10 @@
 # app/api/bus.py
+import os
 import json
+from pydantic import BaseModel
 from fastapi import APIRouter, HTTPException, Query
 from app.models.schemas import ApiResponse
-from app.core.scraper import scraper
+from app.core.scraper import scraper, ENV_PATH
 from app.core.cache import CacheManager
 from app.core.database import BusDataDB
 from datetime import datetime
@@ -234,3 +236,45 @@ async def query_bus(
     cache.set(cache_key, json.dumps(result, ensure_ascii=False), ttl=10)
 
     return result
+
+
+class TokenUpdate(BaseModel):
+    token: str
+
+
+@router.post("/token")
+async def update_token(body: TokenUpdate):
+    """更新 Bearer Token（热重载，无需重启服务）"""
+    token = body.token.strip()
+    if not token:
+        raise HTTPException(status_code=400, detail="token 不能为空")
+
+    # 确保 token 带 Bearer 前缀
+    if not token.startswith("Bearer "):
+        token = f"Bearer {token}"
+
+    # 写入 .env 文件
+    env_path = ENV_PATH
+    lines = []
+    found = False
+
+    if os.path.exists(env_path):
+        with open(env_path, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("DYANG_BUS_AUTHORIZATION="):
+                    lines.append(f"DYANG_BUS_AUTHORIZATION={token}\n")
+                    found = True
+                else:
+                    lines.append(line)
+
+    if not found:
+        lines.append(f"\nDYANG_BUS_AUTHORIZATION={token}\n")
+
+    with open(env_path, "w", encoding="utf-8") as f:
+        f.writelines(lines)
+
+    return ApiResponse(
+        success=True,
+        data={"message": "Token 已更新，下次请求生效"},
+        timestamp=datetime.now()
+    )
