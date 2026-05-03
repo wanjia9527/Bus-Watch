@@ -1,6 +1,7 @@
 # tests/test_database.py
 import pytest
 import os
+import sqlite3
 from app.core.database import BusDataDB
 
 
@@ -88,3 +89,28 @@ def test_get_station_not_found(db):
     """查询不存在的站点返回 None"""
     result = db.get_station("1路", 0, 99999)
     assert result is None
+
+
+def test_import_idempotent(db, data_dir):
+    """重复导入不会产生重复数据"""
+    lines_path = os.path.join(data_dir, "all_lines_v2.csv")
+    stations_path = os.path.join(data_dir, "all_stations_v2.csv")
+
+    db.import_from_csv(lines_path, stations_path)
+    db.import_from_csv(lines_path, stations_path)
+
+    cursor = db.conn.execute("SELECT COUNT(*) FROM lines")
+    assert cursor.fetchone()[0] == 62
+
+    cursor = db.conn.execute("SELECT COUNT(*) FROM stations")
+    assert cursor.fetchone()[0] == 2238
+
+    cursor = db.conn.execute("SELECT COUNT(*) FROM unique_stations")
+    assert cursor.fetchone()[0] == 1109
+
+
+def test_close(db):
+    """close() 正常关闭连接"""
+    db.close()
+    with pytest.raises(sqlite3.ProgrammingError):
+        db.conn.execute("SELECT 1")
