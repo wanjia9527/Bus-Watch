@@ -27,3 +27,10 @@ data/*.db
 
 # Logs
 *.log
+
+# Claude Code
+.claude/
+CLAUDE.md
+
+# Data files (runtime generated)
+data/bus_data.db
