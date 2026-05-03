@@ -1,28 +1,28 @@
-# Bus CLI Interactive Query Tool
+# 公交 CLI 交互式查询工具
 
-**Date**: 2026-05-03
-**Status**: Approved
-**Author**: Claude
+**日期**: 2026-05-03
+**状态**: 已批准
+**作者**: Claude
 
-## Summary
+## 概述
 
-A terminal-based interactive CLI tool for querying real-time bus arrival information. Users input a bus line, select direction, enter their station name, and receive formatted arrival predictions including bus ID, arrival time, remaining stops, and distance.
+一个终端交互式 CLI 工具，用于查询实时公交到站信息。用户输入公交线路、选择方向、输入所在站点名称，即可获得格式化的到站预测信息，包括公交车 ID、预计到站时间、剩余站数和距离。
 
-## Motivation
+## 动机
 
-The existing API endpoints (`/api/bus/next`, `/api/bus/realtime`) require the caller to know the exact `line_id`, `direction`, and `station_sort` parameters. This CLI tool provides a guided, interactive flow that helps users discover and select these parameters through fuzzy matching and numbered menus.
+现有 API 端点（`/api/bus/next`、`/api/bus/realtime`）要求调用方事先知道确切的 `line_id`、`direction` 和 `station_sort` 参数。此 CLI 工具提供引导式交互流程，通过模糊匹配和数字菜单帮助用户发现和选择这些参数。
 
-## Scope
+## 范围
 
-- Single file: `scripts/bus_cli.py` (~150 lines)
-- Directly imports scraper module (no HTTP server required)
-- Optional `rich` dependency for terminal formatting, with plain-text fallback
-- No changes to existing API code
+- 单文件：`scripts/bus_cli.py`（约 150 行）
+- 直接导入 scraper 模块（无需启动 HTTP 服务）
+- 可选 `rich` 依赖用于终端美化，支持纯文本降级
+- 不修改现有 API 代码
 
-## Interaction Flow
+## 交互流程
 
 ```
-🚀 德阳公交实时查询
+🚌 德阳公交实时查询
 ─────────────────────
 请输入线路名称: 1
 
@@ -49,14 +49,14 @@ The existing API endpoints (`/api/bus/next`, `/api/bus/realtime`) require the ca
 距离: 1.2公里
 ```
 
-## Design Details
+## 设计详情
 
-### 1. Script Structure
+### 1. 脚本结构
 
 ```python
 scripts/bus_cli.py
-├── fuzzy_match(query, candidates) -> list
-├── load_all_lines() -> list  # calls scraper.get_all_lines()
+├── fuzzy_match(query, candidates) -> list  # 模糊匹配
+├── load_all_lines() -> list  # 调用 scraper.get_all_lines() 获取所有线路
 ├── smart_line_input(all_lines) -> (line_id, line_info_up, line_info_down)
 ├── direction_select(line_info_up, line_info_down) -> (int, station_list)
 ├── station_input(stations) -> station_sort
@@ -64,65 +64,65 @@ scripts/bus_cli.py
 └── main()
 ```
 
-### 2. Fuzzy Matching Logic
+### 2. 模糊匹配逻辑
 
-- **Line input**: User enters `1` or `1路`. Auto-append `路` suffix if missing. Search against cached line list. If no exact match, search lines whose name contains the query string. Show all matches as numbered list.
-- **Station input**: First attempt exact match against station list for the selected direction. If no match, fuzzy search station names containing the query. Show matches with station sort index. Input `0` to re-enter.
-- **Direction**: Fixed 2-option numbered menu (1=上行, 2=下行).
+- **线路输入**：用户输入 `1` 或 `1路`。若缺少 `路` 后缀自动补全。在缓存的线路列表中搜索。若无精确匹配，搜索线路名包含关键词的结果。以编号列表展示所有匹配项。
+- **站点输入**：先对所选方向的站点列表做精确匹配。若无匹配，模糊搜索站点名包含关键词的结果。带站序号展示匹配项。输入 `0` 可重新输入。
+- **方向选择**：固定 2 选项数字菜单（1=上行，2=下行）。
 
-### 3. Data Flow
+### 3. 数据流
 
 ```
-User input line
-  → Call upstream GET /realtime/api/line/get_all_lines via scraper (new method needed)
-    → Fuzzy match user input against line list
-  → Call scraper.get_line_info(line_id, 0) and scraper.get_line_info(line_id, 1)
-    → Extract station lists and start/end stations for both directions
-    → Display direction menu with start/end station names and站数
+用户输入线路
+  → 调用上游 GET /realtime/api/line/get_all_lines（scraper 新增方法）
+    → 模糊匹配用户输入与线路列表
+  → 调用 scraper.get_line_info(line_id, 0) 和 scraper.get_line_info(line_id, 1)
+    → 提取两个方向的站点列表和起终点站名
+    → 展示方向菜单（含起终点站名和站数）
 
-User selects direction
-  → Use the pre-fetched station list for that direction
+用户选择方向
+  → 使用该方向预获取的站点列表
 
-User inputs station name
-  → Fuzzy match against station list
-  → Extract station_sort from matched station
+用户输入站点名
+  → 模糊匹配站点列表
+  → 从匹配结果提取 station_sort
 
-Query realtime
+查询实时数据
   → scraper.get_line_realtime(line_id, direction, station_sort)
-  → Parse select_bus object for arrival prediction
-  → Format and display
+  → 解析 select_bus 对象获取到站预测
+  → 格式化输出
 ```
 
-**Note**: A `get_all_lines()` method needs to be added to `DeyangBusScraper` to support line list fetching. This is a thin wrapper around the existing upstream endpoint `GET /realtime/api/line/get_all_lines`.
+**注意**：需要在 `DeyangBusScraper` 中新增 `get_all_lines()` 方法，用于获取线路列表。这是对现有上游端点 `GET /realtime/api/line/get_all_lines` 的薄封装。
 
-### 4. Output Formatting
+### 4. 输出格式
 
-- With `rich`: colored text, tables, panels
-- Without `rich`: plain `print` with text separators (─────)
-- Colors: titles in blue, bus info in green, warnings in yellow
+- 有 `rich` 时：彩色文本、表格、面板
+- 无 `rich` 时：普通 `print` + 文本分隔线（─────）
+- 配色：标题蓝色，公交车信息绿色，警告黄色
 
-### 5. Error Handling
+### 5. 错误处理
 
-- Invalid line input: show available lines list
-- No bus running on selected line/direction: show message with next_time if available
-- Network errors: catch exceptions, print user-friendly error
-- Empty station match: list all stations in the direction for reference
+- 无效线路输入：显示可用线路列表
+- 所选线路/方向无公交车运行：显示提示信息，如有 `next_time` 则一并显示
+- 网络错误：捕获异常，打印用户友好错误信息
+- 站点无匹配：列出该方向所有站点供参考
 
-## Dependencies
+## 依赖
 
-- `rich` (optional): `pip install rich` for formatted output
-- Existing: `app.core.scraper`, `app.core.config`
+- `rich`（可选）：`pip install rich` 用于格式化输出
+- 现有模块：`app.core.scraper`、`app.core.config`
 
-## Testing
+## 测试
 
-- Unit test `fuzzy_match` function with various inputs
-- Unit test `smart_line_input` parsing logic
-- Integration test with mocked scraper responses
-- Manual test running `python scripts/bus_cli.py`
+- 对 `fuzzy_match` 函数进行单元测试，覆盖各种输入场景
+- 对 `smart_line_input` 解析逻辑进行单元测试
+- 使用 mock scraper 响应进行集成测试
+- 手动运行 `python scripts/bus_cli.py` 进行端到端验证
 
-## Out of Scope
+## 不在范围内
 
-- No changes to existing API endpoints
-- No web frontend
-- No persistent storage of user preferences
-- No multi-line or batch queries
+- 不修改现有 API 端点
+- 不涉及 Web 前端
+- 不持久化用户偏好
+- 不支持多线路或批量查询
