@@ -199,7 +199,16 @@ realtime = scraper.get_line_realtime(line_id, direction, station_sort)
 
 ## 缓存
 
-复用现有 `CacheManager`（`data/cache.db`），实时数据 TTL 30 秒。缓存 key 格式：`bus_query:{line_id}:{direction}:{station_sort}`。
+复用现有 `CacheManager`（`data/cache.db`）：
+
+| 数据类型 | TTL | 说明 |
+|---------|-----|------|
+| 实时到站数据 | **10 秒** | `/api/bus/query` 使用 |
+| 线路信息 | 24 小时 | 静态数据 |
+
+缓存 key 格式：`bus_query:{line_id}:{direction}:{station_sort}`。
+
+修改点：`app/api/bus.py` 中实时数据缓存 TTL 从 30s 改为 10s。
 
 ## Docker 配置
 
