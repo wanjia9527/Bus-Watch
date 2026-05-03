@@ -71,12 +71,19 @@
 
 ```
 客户端 GET /api/bus/query?line_id=2路&direction=0&station_sort=8
-  → app/api/bus.py 新端点接收参数
-  → app/core/scraper.py get_line_realtime() 调用上游 API
-  → 解析 select_bus 对象，提取精简字段
-  → 从 bus_position 数组获取 bus_count
-  → 返回精简 JSON
+  ↓
+① 查 bus_data.db stations 表 → 获取 station_name、station_id、经纬度等
+  ↓
+② 查 bus_data.db lines 表 → 获取 line_name、direction_name、首末班时间等
+  ↓
+③ 合并为完整查询参数，仅调用一次上游 get_line_realtime API
+  ↓
+④ 解析响应：select_bus → 最近车辆信息，bus_count → 运行车辆总数
+  ↓
+⑤ 返回精简 JSON（含数据库补全的站点名称等附加信息）
 ```
+
+**关键约束**：整个流程只对上游发起 **一次** HTTP 请求（`get_line_realtime`）。其余信息全部来自本地数据库。
 
 ## 数据持久化层：线路/站点数据库
 
@@ -175,13 +182,19 @@ def daily_data_refresh():
 
 ### 查询端点如何使用数据库
 
-`/api/bus/query` 端点调用上游 API 获取实时数据，但可以通过数据库查询站点名称等附加信息：
+`/api/bus/query` 端点的执行流程：
 
-```
-GET /api/bus/query?line_id=2路&direction=0&station_sort=8
-  → 查 bus_data.db stations 表获取 station_name
-  → 调用上游 API 获取实时到站数据
-  → 合并返回
+1. **数据库先行**：从 `bus_data.db` 查询 `stations` 和 `lines` 表，获取站点名称、线路名称、方向名称等
+2. **参数校验**：验证 line_id + direction + station_sort 在数据库中存在，不存在则返回 400
+3. **单次上游请求**：仅调用一次 `scraper.get_line_realtime()` 获取实时数据
+4. **合并响应**：将数据库信息与实时数据合并，返回精简 JSON
+
+```python
+# 伪代码
+station = db.query("SELECT * FROM stations WHERE line_id=? AND direction=? AND station_sort=?", ...)
+line = db.query("SELECT * FROM lines WHERE line_id=? AND direction=?", ...)
+realtime = scraper.get_line_realtime(line_id, direction, station_sort)
+# 合并返回
 ```
 
 ## 缓存
