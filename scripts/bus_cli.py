@@ -3,11 +3,13 @@
 """德阳公交实时查询 CLI 工具"""
 import sys
 import os
+import csv
 
 # 将项目根目录加入 sys.path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, PROJECT_ROOT)
 
-from typing import List, Tuple, Optional, Dict
+from typing import List, Tuple, Dict
 
 
 def fuzzy_match(query: str, candidates: List[str]) -> List[str]:
@@ -23,13 +25,57 @@ def fuzzy_match(query: str, candidates: List[str]) -> List[str]:
     return [c for c in candidates if query in c]
 
 
-from app.core.scraper import scraper
-
-
 def load_all_lines() -> List[Dict]:
-    """从上游 API 获取所有线路列表"""
-    lines = scraper.get_all_lines()
-    return lines if lines else []
+    """从本地 CSV 加载所有线路列表"""
+    csv_path = os.path.join(PROJECT_ROOT, "data", "all_lines_v2.csv")
+    lines = []
+    seen = set()
+    with open(csv_path, "r", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            line_id = row["line_id"]
+            if line_id not in seen:
+                seen.add(line_id)
+                lines.append({
+                    "id": line_id,
+                    "name": row["line_name"],
+                })
+    return lines
+
+
+def load_line_info(line_id: str) -> Dict:
+    """从本地 CSV 加载线路的上下行信息和站点"""
+    lines_csv = os.path.join(PROJECT_ROOT, "data", "all_lines_v2.csv")
+    stations_csv = os.path.join(PROJECT_ROOT, "data", "all_stations_v2.csv")
+
+    info = {"up": None, "down": None, "up_stations": [], "down_stations": []}
+    with open(lines_csv, "r", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            if row["line_id"] == line_id:
+                if row["direction"] == "0":
+                    info["up"] = row
+                else:
+                    info["down"] = row
+
+    with open(stations_csv, "r", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            if row["line_id"] == line_id:
+                station = {
+                    "id": row["station_id"],
+                    "name": row["station_name"],
+                    "sort": float(row["station_sort"]),
+                    "lon": float(row["longitude"]),
+                    "lat": float(row["latitude"]),
+                }
+                if row["direction"] == "0":
+                    info["up_stations"].append(station)
+                else:
+                    info["down_stations"].append(station)
+
+    return info
+
+
+from app.core.scraper import scraper
 
 
 def smart_line_input(all_lines: List[Dict]) -> Tuple[str, List[str]]:
@@ -75,25 +121,27 @@ def smart_line_input(all_lines: List[Dict]) -> Tuple[str, List[str]]:
 
 
 def direction_select(
-    info_up: Optional[Dict],
-    info_down: Optional[Dict]
+    info: Dict,
 ) -> Tuple[int, List[Dict]]:
     """方向选择菜单
+
+    Args:
+        info: load_line_info 返回的线路信息字典
 
     Returns:
         (direction, stations) — direction: 0=上行 1=下行, stations: 该方向站点列表
     """
-    up_data = info_up["raw_data"] if info_up else {}
-    down_data = info_down["raw_data"] if info_down else {}
+    up_row = info.get("up") or {}
+    down_row = info.get("down") or {}
+    up_stations = info.get("up_stations", [])
+    down_stations = info.get("down_stations", [])
 
-    up_begin = up_data.get("up_begin_station", "未知")
-    up_end = up_data.get("up_end_station", "未知")
-    up_stations = up_data.get("station", [])
+    up_begin = up_row.get("up_begin_station", "未知")
+    up_end = up_row.get("up_end_station", "未知")
     up_count = len(up_stations)
 
-    down_begin = down_data.get("down_begin_station", "未知")
-    down_end = down_data.get("down_end_station", "未知")
-    down_stations = down_data.get("station", [])
+    down_begin = down_row.get("down_begin_station", "未知")
+    down_end = down_row.get("down_end_station", "未知")
     down_count = len(down_stations)
 
     print(f"\n  请选择方向:")
@@ -227,31 +275,24 @@ def main():
         print("🚌 德阳公交实时查询")
         print("─" * 30)
 
-        # Step 1: 加载线路列表
-        print("正在加载线路列表...")
+        # Step 1: 加载线路列表（本地 CSV）
         all_lines = load_all_lines()
         if not all_lines:
-            print("❌ 无法获取线路列表，请检查网络连接和 Token 是否有效")
+            print("❌ 无法加载线路列表")
             sys.exit(1)
 
         # Step 2: 智能线路输入
         line_id, matched = smart_line_input(all_lines)
         print(f"\n📋 匹配到线路: {line_id} (共{len(matched)}条匹配)")
 
-        # Step 3: 获取线路详细信息（两个方向）
-        result_up = scraper.get_line_info(line_id, 0)
-        result_down = scraper.get_line_info(line_id, 1)
-
-        # 将 LineInfo 对象转为 dict 供 direction_select 使用
-        info_up = {"raw_data": result_up.raw_data, "line_name": result_up.line_name} if result_up else None
-        info_down = {"raw_data": result_down.raw_data, "line_name": result_down.line_name} if result_down else None
-
-        if not info_up and not info_down:
-            print(f"❌ 无法获取 {line_id} 的线路信息")
+        # Step 3: 从本地 CSV 加载线路信息和站点
+        info = load_line_info(line_id)
+        if not info["up"] and not info["down"]:
+            print(f"❌ 未找到 {line_id} 的线路信息")
             sys.exit(1)
 
         # Step 4: 方向选择
-        direction, stations = direction_select(info_up, info_down)
+        direction, stations = direction_select(info)
 
         if not stations:
             print("❌ 该方向暂无站点信息")
@@ -265,10 +306,10 @@ def main():
                 station_name = s["name"]
                 break
 
-        # Step 6: 查询实时数据
+        # Step 6: 查询实时数据（调用上游 API）
         print("\n正在查询实时数据...")
         direction_label = f"{line_id} {'上行' if direction == 0 else '下行'}"
-        realtime_data = scraper.get_line_realtime(line_id, direction, station_sort)
+        realtime_data = scraper.get_line_realtime(line_id, direction, int(station_sort))
 
         if realtime_data:
             display_result(realtime_data, station_name, direction_label)

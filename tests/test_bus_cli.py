@@ -45,26 +45,17 @@ from unittest.mock import patch, MagicMock
 
 
 def test_load_all_lines():
-    """测试加载所有线路"""
-    mock_lines = [
-        {"id": "1路", "name": "1路", "up_begin_station": "火车站", "up_end_station": "汽车南站"},
-        {"id": "2路", "name": "2路", "up_begin_station": "火车站", "up_end_station": "中医大"}
-    ]
-    with patch("scripts.bus_cli.scraper") as mock_scraper:
-        mock_scraper.get_all_lines.return_value = mock_lines
-        from scripts.bus_cli import load_all_lines
-        result = load_all_lines()
-        assert len(result) == 2
-        assert result[0]["id"] == "1路"
-
-
-def test_load_all_lines_failure():
-    """测试加载线路失败"""
-    with patch("scripts.bus_cli.scraper") as mock_scraper:
-        mock_scraper.get_all_lines.return_value = None
-        from scripts.bus_cli import load_all_lines
-        result = load_all_lines()
-        assert result == []
+    """测试从本地 CSV 加载所有线路"""
+    from scripts.bus_cli import load_all_lines
+    result = load_all_lines()
+    assert len(result) == 31  # 31 条线路
+    line_ids = [l["id"] for l in result]
+    assert "1路" in line_ids
+    assert "2路" in line_ids
+    # 确保每条线路有 id 和 name
+    for line in result:
+        assert "id" in line
+        assert "name" in line
 
 
 def test_smart_line_input_exact_match():
@@ -111,34 +102,30 @@ def test_smart_line_input_fuzzy():
 
 def test_direction_select_up():
     """测试方向选择 - 上行"""
-    info_up = {
-        "raw_data": {"up_begin_station": "火车站", "up_end_station": "汽车南站", "station": [{"id": "1", "name": "站1", "sort": 0}]},
-        "line_name": "1路"
-    }
-    info_down = {
-        "raw_data": {"down_begin_station": "汽车南站", "down_end_station": "火车站", "station": [{"id": "2", "name": "站A", "sort": 0}]},
-        "line_name": "1路"
+    info = {
+        "up": {"up_begin_station": "火车站", "up_end_station": "汽车南站"},
+        "down": {"down_begin_station": "汽车南站", "down_end_station": "火车站"},
+        "up_stations": [{"id": "1", "name": "站1", "sort": 0}],
+        "down_stations": [{"id": "2", "name": "站A", "sort": 0}]
     }
     with patch("builtins.input", return_value="1"):
         from scripts.bus_cli import direction_select
-        direction, stations = direction_select(info_up, info_down)
+        direction, stations = direction_select(info)
         assert direction == 0
         assert stations[0]["name"] == "站1"
 
 
 def test_direction_select_down():
     """测试方向选择 - 下行"""
-    info_up = {
-        "raw_data": {"up_begin_station": "火车站", "up_end_station": "汽车南站", "station": []},
-        "line_name": "1路"
-    }
-    info_down = {
-        "raw_data": {"down_begin_station": "汽车南站", "down_end_station": "火车站", "station": [{"id": "2", "name": "站A", "sort": 0}]},
-        "line_name": "1路"
+    info = {
+        "up": {"up_begin_station": "火车站", "up_end_station": "汽车南站"},
+        "down": {"down_begin_station": "汽车南站", "down_end_station": "火车站"},
+        "up_stations": [],
+        "down_stations": [{"id": "2", "name": "站A", "sort": 0}]
     }
     with patch("builtins.input", return_value="2"):
         from scripts.bus_cli import direction_select
-        direction, stations = direction_select(info_up, info_down)
+        direction, stations = direction_select(info)
         assert direction == 1
         assert stations[0]["name"] == "站A"
 
